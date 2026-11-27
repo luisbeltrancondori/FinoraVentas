@@ -336,7 +336,7 @@ export default function PosPage({ products, negocioId, turn, business, cashier, 
   }
 
   return (
-    <div className={`space-y-5 ${cart.length ? 'pb-28 2xl:pb-0' : ''}`}>
+    <div className={`min-w-0 space-y-5 ${cart.length ? 'pb-28 lg:pb-0' : ''}`}>
       <div>
         <p className="text-sm font-bold text-brand">Punto de venta</p>
         <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-ink">Nueva venta</h1>
@@ -346,8 +346,8 @@ export default function PosPage({ products, negocioId, turn, business, cashier, 
           No hay un turno abierto. Los pagos inmediatos requieren apertura de caja; puedes registrar ventas a crédito con los datos del cliente.
         </div>
       )}
-      <div className="grid items-start gap-5 2xl:grid-cols-[minmax(0,1fr)_390px]">
-        <section className="rounded-xl border border-gray-100 bg-white p-4 shadow-sm sm:p-6">
+      <div className="grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_310px] xl:grid-cols-[minmax(0,1fr)_380px]">
+        <section className="min-w-0 rounded-xl border border-gray-100 bg-white p-4 shadow-sm sm:p-6">
           <div className="mb-5 flex flex-col gap-4">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
@@ -396,7 +396,7 @@ export default function PosPage({ products, negocioId, turn, business, cashier, 
           ) : filteredProducts.length === 0 ? (
             <p className="py-12 text-center text-sm text-muted">No encontramos productos con esa búsqueda.</p>
           ) : (
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 2xl:grid-cols-4">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4">
               {filteredProducts.map((product) => {
                 const outOfStock = Number(product.stock_actual) <= 0;
                 return (
@@ -421,7 +421,7 @@ export default function PosPage({ products, negocioId, turn, business, cashier, 
           )}
         </section>
 
-        <aside className="overflow-hidden rounded-xl border border-gray-100 bg-white shadow-sm 2xl:sticky 2xl:top-5">
+        <aside className="hidden shrink-0 flex-col overflow-hidden rounded-xl border border-gray-100 bg-white shadow-sm lg:sticky lg:top-5 lg:flex lg:max-h-[calc(100vh-2.5rem)] lg:w-[310px] xl:w-[380px]">
           <div className="flex items-center justify-between border-b border-slate-100 p-5">
             <div>
               <h2 className="font-extrabold text-ink">Ticket de venta</h2>
@@ -462,7 +462,7 @@ export default function PosPage({ products, negocioId, turn, business, cashier, 
               }}
             />
           </div>
-          <div className="max-h-[min(38vh,360px)] min-h-28 overflow-y-auto p-4">
+          <div className="min-h-20 flex-1 overflow-y-auto p-4">
             {!cart.length ? (
               <p className="py-10 text-center text-sm text-muted">Agrega productos desde el catálogo.</p>
             ) : (
@@ -488,7 +488,7 @@ export default function PosPage({ products, negocioId, turn, business, cashier, 
               </ul>
             )}
           </div>
-          <div className="border-t border-slate-100 bg-slate-50/70 p-5">
+          <div className="max-h-[55vh] shrink-0 overflow-y-auto border-t border-slate-100 bg-slate-50/70 p-4">
             <div className="flex justify-between text-sm text-muted"><span>Subtotal</span><span className="font-bold text-ink">{money(subtotal)}</span></div>
             <div className="mt-2 flex justify-between border-t border-dashed border-slate-300 pt-3 text-base font-extrabold"><span>Total</span><span>{money(total)}</span></div>
             <fieldset className="mt-5">
@@ -529,7 +529,7 @@ export default function PosPage({ products, negocioId, turn, business, cashier, 
                 <p className="text-xs text-amber-700">Saldo pendiente: <strong>{money(total)}</strong></p>
               </div>
             )}
-            <button type="button" disabled={!cart.length || submitting || (paymentMethod === 'credito' && !selectedClient)} onClick={submitSale} className="mt-5 hidden min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand px-4 font-extrabold text-white hover:bg-brand-dark disabled:cursor-not-allowed disabled:bg-slate-300 2xl:flex">
+            <button type="button" disabled={!cart.length || submitting || (paymentMethod === 'credito' && !selectedClient)} onClick={submitSale} className="mt-5 hidden min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand px-4 font-extrabold text-white hover:bg-brand-dark disabled:cursor-not-allowed disabled:bg-slate-300 lg:flex">
               {submitting && <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />}
               {!submitting && <ShoppingCart size={16} />}
               {submitting ? 'Procesando…' : paymentMethod === 'credito' ? `Registrar a crédito · ${money(total)}` : `Cobrar venta · ${money(total)}`}
@@ -537,7 +537,7 @@ export default function PosPage({ products, negocioId, turn, business, cashier, 
           </div>
         </aside>
       </div>
-      {cart.length > 0 && <div className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-[0_-8px_24px_rgba(15,23,42,0.12)] backdrop-blur 2xl:hidden">
+      {cart.length > 0 && <div className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-[0_-8px_24px_rgba(15,23,42,0.12)] backdrop-blur lg:hidden">
         <div className="mx-auto flex max-w-xl items-center gap-3">
           <div className="min-w-0 flex-1">
             <p className="truncate text-[11px] font-semibold text-slate-500">

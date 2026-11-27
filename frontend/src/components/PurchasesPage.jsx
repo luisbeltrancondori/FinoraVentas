@@ -306,13 +306,13 @@ function NewPurchase({ products, suppliers, negocioId, business, notify, onSaved
   }
 
   return (
-    <div className="space-y-5">
+    <div className={`min-w-0 space-y-5 ${items.length ? 'pb-24 lg:pb-0' : ''}`}>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div><p className="text-xs font-semibold uppercase tracking-[0.14em] text-emerald-700">Abastecimiento</p><h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900">{initialPurchase ? 'Editar compra' : 'Nueva compra'}</h1><p className="mt-1 text-sm text-slate-500">Selecciona productos y registra sus costos y vencimientos por lote.</p></div>
         <button type="button" onClick={onBack} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-600 hover:bg-slate-50"><ArrowLeft size={15} /> Historial de compras</button>
       </div>
-      <div className="grid items-start gap-5 2xl:grid-cols-[minmax(0,1fr)_430px]">
-        <section className="rounded-xl border border-gray-100 bg-white p-4 shadow-sm sm:p-6">
+      <div className="grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_310px] xl:grid-cols-[minmax(0,1fr)_380px]">
+        <section className="min-w-0 rounded-xl border border-gray-100 bg-white p-4 shadow-sm sm:p-6">
           <div className="mb-5 space-y-4">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div><h2 className="font-extrabold text-slate-900">Catálogo</h2><p className="mt-1 text-sm text-slate-500">{filteredProducts.length} productos disponibles</p></div>
@@ -324,7 +324,7 @@ function NewPurchase({ products, suppliers, negocioId, business, notify, onSaved
             </div>
           </div>
           {!filteredProducts.length ? <p className="py-12 text-center text-sm text-slate-400">No hay productos que coincidan con los filtros.</p> : (
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4">
               {filteredProducts.map((product) => (
                 <button type="button" key={product.id} onClick={() => chooseProduct(product)} className={`group flex min-h-40 flex-col rounded-xl border p-3 text-left transition hover:border-emerald-400 hover:shadow-md ${selectedProduct?.id === product.id ? 'border-emerald-500 bg-emerald-50/40' : 'border-slate-200 bg-white'}`}>
                   <span className="flex h-14 w-14 items-center justify-center overflow-hidden rounded-lg bg-slate-100 text-slate-400">{product.imagen_url ? <img src={assetUrl(product.imagen_url)} alt="" className="h-full w-full object-cover" /> : <Package size={22} />}</span>
@@ -345,12 +345,12 @@ function NewPurchase({ products, suppliers, negocioId, business, notify, onSaved
           </div>}
         </section>
 
-        <aside className="overflow-visible rounded-xl border border-gray-100 bg-white shadow-sm 2xl:sticky 2xl:top-5">
+        <aside className="rounded-xl border border-gray-100 bg-white shadow-sm lg:sticky lg:top-5 lg:max-h-[calc(100vh-2.5rem)] lg:w-[310px] lg:shrink-0 lg:overflow-y-auto xl:w-[380px]">
           <div className="flex items-center justify-between border-b border-slate-100 p-5">
             <div><h2 className="font-extrabold text-slate-900">Detalle de compra</h2><p className="mt-1 text-xs text-slate-500">{now.toLocaleString('es-BO')}</p></div>
             <span className="grid h-10 w-10 place-items-center rounded-xl bg-emerald-50 text-emerald-700"><ShoppingBag size={18} /></span>
           </div>
-          <form onSubmit={savePurchase} className="space-y-4 p-4">
+          <form id="purchase-form" onSubmit={savePurchase} className="space-y-4 p-4">
             <div className="relative">
               <label className="text-xs font-semibold text-slate-600"><span className="mb-1 flex items-center gap-1"><Truck size={14} /> Proveedor</span>
                 <input value={supplierQuery} onFocus={() => setSupplierOptionsOpen(true)} onChange={(event) => { setSupplierQuery(event.target.value); setSupplier(null); setSupplierNit(''); setSupplierOptionsOpen(true); }} placeholder="Buscar proveedor…" className={inputClass} />
@@ -369,20 +369,35 @@ function NewPurchase({ products, suppliers, negocioId, business, notify, onSaved
               </select>
             </label>
             {paymentMethod === 'credito' && <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">La compra quedará pendiente de pago. Debes seleccionar un proveedor.</p>}
-            <div className="overflow-x-auto rounded-lg border border-slate-100">
-              <table className="w-full min-w-[620px] text-left text-xs">
-                <thead className="bg-slate-50 text-[9px] uppercase tracking-wider text-slate-400"><tr><th className="px-3 py-2.5">Producto</th><th className="px-3 py-2.5 text-right">Cant.</th><th className="px-3 py-2.5 text-right">Costo</th><th className="px-3 py-2.5">Vence</th><th className="px-3 py-2.5 text-right">Subtotal</th><th className="px-2 py-2.5" /></tr></thead>
-                <tbody className="divide-y divide-slate-50">{items.map((item) => <tr key={item.rowId}><td className="max-w-32 truncate px-3 py-2.5 font-medium text-slate-700">{item.nombre}</td><td className="px-3 py-2.5 text-right">{item.cantidad}</td><td className="px-3 py-2.5 text-right">{money(item.costo_unitario)}</td><td className="px-3 py-2.5 whitespace-nowrap">{displayDate(item.fecha_vencimiento)}</td><td className="px-3 py-2.5 text-right font-semibold">{money(item.cantidad * item.costo_unitario)}</td><td className="px-2 py-2.5"><button type="button" aria-label={`Eliminar ${item.nombre}`} onClick={() => setItems((current) => current.filter((entry) => entry.rowId !== item.rowId))} className="rounded p-1.5 text-rose-600 hover:bg-rose-50"><Trash2 size={14} /></button></td></tr>)}
-                  {!items.length && <tr><td colSpan="6" className="px-3 py-8 text-center text-slate-400">Agrega productos desde el catálogo.</td></tr>}
-                </tbody>
-              </table>
+            <div className="max-h-56 overflow-y-auto rounded-lg border border-slate-100">
+              {items.length ? items.map((item) => (
+                <article key={item.rowId} className="border-b border-slate-100 p-3 last:border-b-0">
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="min-w-0 break-words text-xs font-semibold text-slate-700">{item.nombre}</p>
+                    <button type="button" aria-label={`Eliminar ${item.nombre}`} onClick={() => setItems((current) => current.filter((entry) => entry.rowId !== item.rowId))} className="shrink-0 rounded p-1.5 text-rose-600 hover:bg-rose-50"><Trash2 size={14} /></button>
+                  </div>
+                  <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-[11px]">
+                    <div className="flex justify-between gap-1"><dt className="text-slate-400">Cantidad</dt><dd className="font-medium text-slate-700">{item.cantidad}</dd></div>
+                    <div className="flex justify-between gap-1"><dt className="text-slate-400">Costo unit.</dt><dd className="font-medium text-slate-700">{money(item.costo_unitario)}</dd></div>
+                    <div className="flex justify-between gap-1"><dt className="text-slate-400">Vence</dt><dd className="font-medium text-slate-700">{displayDate(item.fecha_vencimiento)}</dd></div>
+                    <div className="flex justify-between gap-1"><dt className="text-slate-400">Subtotal</dt><dd className="font-semibold text-slate-800">{money(item.cantidad * item.costo_unitario)}</dd></div>
+                  </dl>
+                </article>
+              )) : <p className="px-3 py-8 text-center text-xs text-slate-400">Agrega productos desde el catálogo.</p>}
             </div>
             <div className="flex items-center justify-between border-t border-slate-100 pt-4"><span className="text-sm font-semibold text-slate-600">Total de compra</span><strong className="text-xl font-extrabold text-emerald-700">{money(total)}</strong></div>
-            <button type="submit" disabled={saving || !items.length} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 text-sm font-bold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-300">{saving ? 'Registrando…' : 'Registrar Compra'}</button>
+            <button type="submit" disabled={saving || !items.length} className="hidden min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 text-sm font-bold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-300 lg:flex">{saving ? 'Registrando…' : 'Registrar Compra'}</button>
             <p className="text-center text-[10px] text-slate-400">El costo de compra actualiza inventario y costo del producto; no modifica el precio de venta.</p>
           </form>
         </aside>
       </div>
+      {items.length > 0 && <div className="fixed inset-x-0 bottom-0 z-30 flex items-center justify-between gap-3 border-t border-slate-200 bg-white/95 p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-[0_-8px_24px_rgba(15,23,42,0.12)] backdrop-blur lg:hidden">
+        <div className="min-w-0">
+          <p className="text-[11px] font-semibold text-slate-500">{items.length} artículos</p>
+          <p className="truncate text-lg font-extrabold text-slate-900">{money(total)}</p>
+        </div>
+        <button type="submit" form="purchase-form" disabled={saving} className="min-h-11 shrink-0 rounded-lg bg-emerald-600 px-4 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-60">{saving ? 'Registrando…' : 'Guardar compra'}</button>
+      </div>}
       {note && <PurchaseNote detail={note} business={business} onClose={() => setNote(null)} />}
     </div>
   );

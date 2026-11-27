@@ -122,7 +122,7 @@ export default function Sidebar({ page, onNavigate, user, onLogout, collapsed, o
   }, [mobileOpen, onCloseMobile]);
 
   return <>
-    <aside className={`fixed inset-y-0 left-0 z-30 hidden flex-col border-r border-slate-800 bg-slate-900 px-3 py-5 transition-[width] duration-200 lg:flex ${collapsed ? 'w-[76px]' : 'w-[258px] px-4'}`}>
+    <aside className={`fixed inset-y-0 left-0 z-30 hidden flex-col border-r border-slate-800 bg-slate-900 px-3 py-5 transition-[width] duration-200 lg:flex ${collapsed ? 'w-[76px]' : 'w-[220px] px-4 xl:w-[258px]'}`}>
       <div className={`flex items-center ${collapsed ? 'justify-center' : 'justify-between'} px-1`}>
         <div className={`flex items-center ${collapsed ? '' : 'gap-3'}`}>
         <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-sm"><PanelsTopLeft size={20} strokeWidth={2} /></span>

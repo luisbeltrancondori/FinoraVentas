@@ -348,7 +348,7 @@ export default function App() {
   if (!user) return <LoginPage setupRequired={needsSetup} error={authError} onAuthenticated={authenticateEmployee} />;
 
   return (
-    <div className={`app-shell min-h-screen bg-canvas transition-[padding] duration-200 ${sidebarCollapsed ? 'lg:pl-[76px]' : 'lg:pl-[258px]'}`}>
+    <div className={`app-shell min-h-screen overflow-x-hidden bg-canvas transition-[padding] duration-200 ${sidebarCollapsed ? 'lg:pl-[76px]' : 'lg:pl-[220px] xl:pl-[258px]'}`}>
       <SeoMetadata title={`${pageTitles[page]} | Finora POS`} description="Panel privado de gestión de Finora POS." robots="noindex,nofollow" />
       <Sidebar page={page} onNavigate={setPage} user={user} onLogout={logout} collapsed={sidebarCollapsed} onToggleCollapsed={() => setSidebarCollapsed((value) => !value)} connection={connection} mobileOpen={mobileMenuOpen} onCloseMobile={() => setMobileMenuOpen(false)} />
       <header className="sticky top-0 z-10 border-b border-gray-100 bg-white/95 backdrop-blur">
@@ -396,7 +396,7 @@ export default function App() {
           </div>
         </div>
       </header>
-      <main className="mx-auto max-w-[1800px] p-4 sm:p-6 lg:p-8">
+      <main className="mx-auto min-w-0 max-w-[1800px] overflow-x-hidden p-4 sm:p-6 lg:p-6">
         {contentLoading ? <Spinner label="Cargando datos de la sucursal…" /> : <Suspense fallback={<Spinner label="Cargando resumen gerencial…" />}>{content}</Suspense>}
         <p className="mt-8 pb-2 text-center text-xs text-gray-400">© 2026 · Finora POS — Desarrollado por SOLUCIONES INFORMATICAS LBC</p>
       </main>
