@@ -1,7 +1,7 @@
 import { Link, NavLink } from 'react-router-dom';
 import { ShoppingCart, UserRound } from 'lucide-react';
 import { useState } from 'react';
-import logo from '../assets/Logo de Tienda Forty Hogar.png';
+import logo from '../assets/TiendaForty-logo-600.png';
 import { useCart } from '../contexts/CartContext.jsx';
 import CartDrawer from './CartDrawer.jsx';
 
@@ -23,9 +23,9 @@ export default function PublicStoreHeader({ onCartClick }) {
   return (
     <>
       <header className="sticky top-0 z-30 border-b border-slate-100 bg-white/95 shadow-sm shadow-slate-900/[0.03] backdrop-blur">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:flex-nowrap lg:px-8">
+        <div className="mx-auto flex w-full max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-8 lg:flex-nowrap">
           <Link to="/" aria-label="Tienda Forty, inicio" className="flex shrink-0 items-center">
-            <img src={logo} alt="Tienda Forty Hogar" className="h-10 w-auto object-contain" />
+            <img src={logo} alt="Tienda Forty Hogar" width="600" height="300" className="h-10 w-auto object-contain" />
           </Link>
 
           <nav aria-label="Navegación de la tienda" className="order-3 flex w-full items-center justify-center gap-1 border-t border-slate-100 pt-2 lg:order-2 lg:w-auto lg:border-0 lg:pt-0">

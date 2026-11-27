@@ -20,6 +20,9 @@ function readStoredCart() {
     )).map((item) => ({
       ...item,
       precio: Number(item.precio),
+      precio_regular: Number.isFinite(Number(item.precio_regular))
+        ? Number(item.precio_regular)
+        : undefined,
       cantidad: Math.min(Number(item.cantidad), Number(item.stock_actual)),
       stock_actual: Number(item.stock_actual),
     }));
@@ -67,6 +70,7 @@ export function CartProvider({ children }) {
             ...item,
             nombre: product.nombre,
             precio: price,
+            precio_regular: Number(product.precio_venta) || 0,
             stock_actual: stock,
             cantidad: Math.min(item.cantidad + amount, stock),
             imagen_url: product.imagen_url || null,
@@ -77,6 +81,7 @@ export function CartProvider({ children }) {
         id: product.id,
         nombre: product.nombre,
         precio: price,
+        precio_regular: Number(product.precio_venta) || 0,
         cantidad: Math.min(amount, stock),
         stock_actual: stock,
         imagen_url: product.imagen_url || null,
@@ -84,6 +89,29 @@ export function CartProvider({ children }) {
       }];
     });
     return true;
+  }, []);
+
+  const syncCatalogProducts = useCallback((products, offersActive = true) => {
+    const catalog = new Map(products.map((product) => [product.id, product]));
+    setItems((current) => current.map((item) => {
+      const product = catalog.get(item.id);
+      if (!product) {
+        return !offersActive && Number.isFinite(item.precio_regular)
+          ? { ...item, precio: item.precio_regular }
+          : item;
+      }
+      const stock = Number(product.stock_actual);
+      return {
+        ...item,
+        nombre: product.nombre,
+        precio: getProductPrice(product),
+        precio_regular: Number(product.precio_venta) || 0,
+        cantidad: Math.min(item.cantidad, stock),
+        stock_actual: stock,
+        imagen_url: product.imagen_url || null,
+        presentacion_nombre: product.presentacion_nombre || '',
+      };
+    }));
   }, []);
 
   const updateQuantity = useCallback((productId, quantity) => {
@@ -109,8 +137,8 @@ export function CartProvider({ children }) {
   const total = items.reduce((sum, item) => sum + item.precio * item.cantidad, 0);
   const itemCount = items.reduce((sum, item) => sum + item.cantidad, 0);
   const value = useMemo(() => ({
-    items, total, itemCount, addItem, updateQuantity, removeItem, clearCart,
-  }), [addItem, clearCart, itemCount, items, removeItem, total, updateQuantity]);
+    items, total, itemCount, addItem, updateQuantity, removeItem, clearCart, syncCatalogProducts,
+  }), [addItem, clearCart, itemCount, items, removeItem, syncCatalogProducts, total, updateQuantity]);
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
 }

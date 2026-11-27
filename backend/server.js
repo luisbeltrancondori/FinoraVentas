@@ -15,6 +15,8 @@ const salesRoutes = require('./routes/ventas.routes');
 const purchaseRoutes = require('./routes/compras.routes');
 const cashRoutes = require('./routes/caja.routes');
 const { requireAuth } = require('./utils/auth');
+const { asyncHandler } = require('./utils/http');
+const { health } = require('./controllers/dashboard.controller');
 
 const app = express();
 const uploadDirectory = path.resolve(process.env.UPLOAD_DIR || path.join(__dirname, 'uploads'));
@@ -26,6 +28,23 @@ if (!process.env.POS_SESSION_SECRET) {
 
 app.disable('x-powered-by');
 
+const frontendOrigin = process.env.FRONTEND_ORIGIN || 'http://localhost:3000';
+if (process.env.NODE_ENV === 'production' && frontendOrigin.startsWith('http://')) {
+  console.warn(
+    '[SEC-16] ADVERTENCIA: FRONTEND_ORIGIN usa HTTP en producción. '
+    + 'Configura FRONTEND_ORIGIN=https://tudominio.com en el archivo .env para activar CORS seguro.',
+  );
+}
+const corsOptions = {
+  origin: frontendOrigin,
+  credentials: true,
+  methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+  optionsSuccessStatus: 204,
+};
+
+app.options('*', cors(corsOptions));
+app.use(cors(corsOptions));
+
 // --- Headers de seguridad HTTP (SEC-09) ---
 // helmet() activa: X-Content-Type-Options, X-Frame-Options,
 // Strict-Transport-Security, X-DNS-Prefetch-Control, etc.
@@ -36,10 +55,20 @@ app.use(helmet({
 }));
 
 // --- Rate limiting (SEC-08) ---
-// Fuerza bruta en login: máx. 10 intentos por IP cada 15 minutos
+const loginMaxAttempts = (() => {
+  if (process.env.NODE_ENV === 'production') return 10;
+  const configuredMax = process.env.POS_LOGIN_RATE_LIMIT_MAX;
+  if (configuredMax === undefined || configuredMax.trim() === '') return 100;
+  const parsedMax = Number(configuredMax);
+  if (!Number.isSafeInteger(parsedMax) || parsedMax < 1) {
+    throw new Error('POS_LOGIN_RATE_LIMIT_MAX debe ser un entero positivo.');
+  }
+  return parsedMax;
+})();
+
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 10,
+  max: loginMaxAttempts,
   standardHeaders: true,
   legacyHeaders: false,
   message: { error: 'Demasiados intentos de inicio de sesión. Intente nuevamente en 15 minutos.', code: 'TOO_MANY_REQUESTS' },
@@ -76,17 +105,6 @@ app.use('/api/public/contacto', publicFormLimiter);
 app.use('/api/proformas-web', publicFormLimiter);
 app.use('/api', apiLimiter);
 
-const frontendOrigin = process.env.FRONTEND_ORIGIN || 'http://localhost:3000';
-if (process.env.NODE_ENV === 'production' && frontendOrigin.startsWith('http://')) {
-  console.warn(
-    '[SEC-16] ADVERTENCIA: FRONTEND_ORIGIN usa HTTP en producción. '
-    + 'Configura FRONTEND_ORIGIN=https://tudominio.com en el archivo .env para activar CORS seguro.',
-  );
-}
-app.use(cors({
-  origin: frontendOrigin,
-  credentials: true,
-}));
 app.use('/uploads', express.static(uploadDirectory, {
   dotfiles: 'deny',
   immutable: true,
@@ -112,6 +130,7 @@ app.use(session({
     maxAge: 8 * 60 * 60 * 1000,
   },
 }));
+app.get('/api/health', asyncHandler(health));
 app.use('/api/auth', authRoutes);
 app.use('/api', require('./routes/public.routes'));
 app.use('/api', requireAuth);
@@ -136,20 +155,37 @@ app.use((req, res) => {
 });
 
 app.use((error, _req, res, _next) => {
+  if (error.code === 'LIMIT_FILE_SIZE') {
+    return res.status(400).json({ error: 'La imagen supera el tamaño máximo permitido.', code: 'UPLOAD_TOO_LARGE' });
+  }
+  if (error.code === 'LIMIT_FILE_COUNT') {
+    return res.status(400).json({ error: 'Se permiten hasta 3 imágenes por producto.', code: 'INVALID_UPLOAD' });
+  }
+  if (error.code === 'LIMIT_UNEXPECTED_FILE') {
+    return res.status(400).json({
+      error: error.field ? `El campo de archivo "${error.field}" no está permitido.` : 'El campo de archivo no está permitido.',
+      code: 'INVALID_UPLOAD',
+    });
+  }
+  if (error.code === 'LIMIT_FIELD_COUNT') {
+    return res.status(400).json({ error: 'El formulario contiene demasiados campos de texto.', code: 'INVALID_UPLOAD' });
+  }
+  if (error.code === 'LIMIT_FIELD_VALUE') {
+    return res.status(400).json({
+      error: error.field
+        ? `El campo "${error.field}" supera el tamaño máximo permitido.`
+        : 'Un campo de texto supera el tamaño máximo permitido.',
+      code: 'INVALID_UPLOAD',
+    });
+  }
+  if (error.code === 'LIMIT_PART_COUNT') {
+    return res.status(400).json({ error: 'El formulario contiene demasiadas partes.', code: 'INVALID_UPLOAD' });
+  }
   if (error.status && error.status < 500) {
     return res.status(error.status).json({
       error: error.message,
       code: error.code || 'INVALID_REQUEST',
     });
-  }
-  if (error.code === 'LIMIT_FILE_SIZE') {
-    return res.status(400).json({ error: 'La imagen supera el tamaño máximo permitido.', code: 'UPLOAD_TOO_LARGE' });
-  }
-  if (error.code === 'LIMIT_UNEXPECTED_FILE') {
-    return res.status(400).json({ error: 'Solo se permite una imagen por producto.', code: 'INVALID_UPLOAD' });
-  }
-  if (error.code === 'LIMIT_FIELD_COUNT' || error.code === 'LIMIT_FIELD_VALUE') {
-    return res.status(400).json({ error: 'Los datos enviados junto con el archivo exceden el límite permitido.', code: 'INVALID_UPLOAD' });
   }
   if (error.code === '23505') {
     return res.status(409).json({

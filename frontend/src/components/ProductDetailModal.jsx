@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { MessageCircle, PackageOpen, Plus, X } from 'lucide-react';
 import { getProductPrice, useCart } from '../contexts/CartContext.jsx';
 import { assetUrl } from '../api.js';
@@ -12,18 +12,32 @@ const SHOP_WHATSAPP = '59162108877';
 
 export default function ProductDetailModal({ product, onClose, onAddToCart }) {
   const { addItem } = useCart();
+  const images = Array.isArray(product.imagenes) && product.imagenes.length
+    ? product.imagenes
+    : product.imagen_url ? [product.imagen_url] : [];
+  const [activeImage, setActiveImage] = useState(images[0] || '');
+  const [zoomOpen, setZoomOpen] = useState(false);
+  const [zoomPosition, setZoomPosition] = useState({ x: 50, y: 50 });
   const price = getProductPrice(product);
   const regularPrice = Number(product.precio_venta) || 0;
   const isOffer = price < regularPrice;
   const directMessage = encodeURIComponent(`Hola Tienda Forty, quisiera consultar disponibilidad de ${product.nombre}.`);
 
   useEffect(() => {
+    setActiveImage(images[0] || '');
+    setZoomOpen(false);
+  }, [product.id]);
+
+  useEffect(() => {
     const closeOnEscape = (event) => {
-      if (event.key === 'Escape') onClose();
+      if (event.key === 'Escape') {
+        if (zoomOpen) setZoomOpen(false);
+        else onClose();
+      }
     };
     window.addEventListener('keydown', closeOnEscape);
     return () => window.removeEventListener('keydown', closeOnEscape);
-  }, [onClose]);
+  }, [onClose, zoomOpen]);
 
   function addToCart() {
     if (addItem(product)) onAddToCart();
@@ -37,11 +51,43 @@ export default function ProductDetailModal({ product, onClose, onAddToCart }) {
           <button type="button" onClick={onClose} aria-label="Cerrar detalle" className="grid h-9 w-9 place-items-center rounded-lg text-slate-500 hover:bg-slate-100"><X size={18} /></button>
         </header>
         <div className="grid gap-6 p-5 sm:p-7 md:grid-cols-2 md:gap-10">
-          <div className="relative grid min-h-64 place-items-center overflow-hidden rounded-2xl bg-slate-50 p-8 sm:min-h-80">
-            {isOffer && <span className="absolute left-4 top-4 rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800">Oferta</span>}
-            {product.imagen_url
-              ? <img src={assetUrl(product.imagen_url)} alt={product.nombre} className="max-h-80 w-full object-contain" />
-              : <PackageOpen size={72} strokeWidth={1.2} className="text-slate-300" />}
+          <div className="relative">
+            {isOffer && <span className="absolute left-4 top-4 z-10 rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800">Oferta</span>}
+            <button
+              type="button"
+              onClick={() => activeImage && setZoomOpen(true)}
+              onMouseMove={(event) => {
+                const bounds = event.currentTarget.getBoundingClientRect();
+                setZoomPosition({
+                  x: ((event.clientX - bounds.left) / bounds.width) * 100,
+                  y: ((event.clientY - bounds.top) / bounds.height) * 100,
+                });
+              }}
+              className="group relative grid min-h-64 w-full place-items-center overflow-hidden rounded-2xl bg-slate-50 p-8 sm:min-h-80"
+              aria-label={activeImage ? 'Ampliar imagen del producto' : 'Producto sin imagen'}
+            >
+              {activeImage
+                ? <img
+                  src={assetUrl(activeImage)}
+                  alt={product.nombre}
+                  className="max-h-80 w-full object-contain transition-transform duration-150 group-hover:scale-150"
+                  style={{ transformOrigin: `${zoomPosition.x}% ${zoomPosition.y}%` }}
+                />
+                : <PackageOpen size={72} strokeWidth={1.2} className="text-slate-300" />}
+              {activeImage && <span className="absolute bottom-3 right-3 rounded-full bg-white/90 px-2.5 py-1 text-[10px] font-semibold text-slate-500 shadow-sm">Toca para ampliar</span>}
+            </button>
+            {images.length > 1 && <div className="mt-3 flex justify-center gap-2">
+              {images.map((image, index) => <button
+                key={`${image}-${index}`}
+                type="button"
+                onClick={() => setActiveImage(image)}
+                aria-label={`Ver imagen ${index + 1}`}
+                aria-pressed={activeImage === image}
+                className={`h-16 w-16 overflow-hidden rounded-lg border-2 bg-white p-1 transition ${activeImage === image ? 'border-emerald-600' : 'border-slate-200 hover:border-emerald-300'}`}
+              >
+                <img src={assetUrl(image)} alt="" className="h-full w-full object-contain" />
+              </button>)}
+            </div>}
           </div>
           <div className="flex flex-col justify-center">
             <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">{product.categoria_nombre || 'Tienda Forty'}{product.presentacion_nombre ? ` · ${product.presentacion_nombre}` : ''}</p>
@@ -66,6 +112,16 @@ export default function ProductDetailModal({ product, onClose, onAddToCart }) {
           </div>
         </section>
       </section>
+      {zoomOpen && activeImage && <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={`Imagen ampliada de ${product.nombre}`}
+        className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/90 p-3 sm:p-8"
+        onMouseDown={(event) => { if (event.target === event.currentTarget) setZoomOpen(false); }}
+      >
+        <button type="button" onClick={() => setZoomOpen(false)} aria-label="Cerrar imagen ampliada" className="absolute right-4 top-4 z-10 grid h-11 w-11 place-items-center rounded-full bg-white/15 text-white hover:bg-white/25"><X size={22} /></button>
+        <img src={assetUrl(activeImage)} alt={product.nombre} className="max-h-full max-w-full object-contain" />
+      </div>}
     </div>
   );
 }

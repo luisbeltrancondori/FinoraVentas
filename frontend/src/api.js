@@ -7,10 +7,22 @@ export async function api(path, { negocioId, ...options } = {}) {
     headers.set('Content-Type', 'application/json');
   }
 
-  const response = await fetch(`${API_URL}${path}`, { ...options, headers, credentials: 'include' });
+  const requestUrl = `${API_URL}${path}`;
+  let response;
+  try {
+    response = await fetch(requestUrl, { ...options, headers, credentials: 'include' });
+  } catch (error) {
+    if (error.name === 'AbortError') throw error;
+    throw new Error(
+      `No se pudo conectar con la API en ${requestUrl}. Verifica que el backend esté activo y que VITE_API_URL sea correcto.`,
+    );
+  }
   const payload = await response.json().catch(() => null);
   if (!response.ok) {
-    throw new Error(payload?.error || `Error HTTP ${response.status}`);
+    const requestError = new Error(payload?.error || `Error HTTP ${response.status}`);
+    requestError.status = response.status;
+    requestError.code = payload?.code;
+    throw requestError;
   }
   return payload;
 }

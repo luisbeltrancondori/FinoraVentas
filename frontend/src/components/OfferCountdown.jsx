@@ -31,6 +31,8 @@ export default function OfferCountdown({ deadline }) {
     return () => window.clearInterval(timer);
   }, [deadline]);
 
+  if (deadline && !remaining) return null;
+
   return (
     <aside aria-label="Vigencia de ofertas" className="mb-5 flex flex-col gap-3 rounded-2xl bg-slate-900 px-4 py-4 text-white sm:flex-row sm:items-center sm:justify-between sm:px-5">
       <div className="flex items-center gap-3">

@@ -8,6 +8,7 @@ const {
   rollback,
   roundMoney,
 } = require('../utils/http');
+const { registerCashMovement } = require('../utils/caja');
 
 const paymentMethods = ['efectivo', 'transferencia', 'credito'];
 const paymentReceiptMethods = ['efectivo', 'transferencia'];
@@ -323,6 +324,16 @@ async function create(req, res) {
     if (method === 'credito' && !supplierId) {
       throw new ApiError(400, 'Selecciona un proveedor para registrar una compra a crédito.');
     }
+    let activeTurn = null;
+    if (method === 'efectivo') {
+      const turnResult = await client.query(
+        `SELECT id FROM turnos_caja
+          WHERE negocio_id = $1 AND UPPER(estado) = 'ABIERTA'
+          ORDER BY fecha_apertura DESC LIMIT 1 FOR UPDATE`,
+        [negocioId],
+      );
+      activeTurn = turnResult.rows[0] || null;
+    }
     const supplier = await validateSupplier(client, supplierId, negocioId);
     const products = await lockProducts(client, negocioId, items.map((item) => item.productId));
     const { lines, subtotal, discount, total } = calculateTotals(items, req.body.descuento);
@@ -350,6 +361,17 @@ async function create(req, res) {
         [purchase.id, req.user.id, total, method, 'Pago al registrar la compra'],
       );
       payments = payment.rows;
+    }
+    if (method === 'efectivo' && activeTurn) {
+      await registerCashMovement(client, {
+        turnoId: activeTurn.id,
+        negocioId,
+        usuarioId: req.user.id,
+        categoria: 'Pago a proveedor',
+        detalle: `Pago en efectivo de compra ${purchase.numero_factura || purchase.id}`,
+        monto: total,
+        compraId: purchase.id,
+      });
     }
     await client.query('COMMIT');
     res.status(201).json({ compra: purchase, proveedor: supplier, detalles: details, pagos: payments });
@@ -391,6 +413,16 @@ async function update(req, res) {
     if (method === 'credito' && !supplierId) {
       throw new ApiError(400, 'Selecciona un proveedor para registrar una compra a crédito.');
     }
+    let activeTurn = null;
+    if (method === 'efectivo') {
+      const turnResult = await client.query(
+        `SELECT id FROM turnos_caja
+          WHERE negocio_id = $1 AND UPPER(estado) = 'ABIERTA'
+          ORDER BY fecha_apertura DESC LIMIT 1 FOR UPDATE`,
+        [negocioId],
+      );
+      activeTurn = turnResult.rows[0] || null;
+    }
     const supplier = await validateSupplier(client, supplierId, negocioId);
     const productIds = [
       ...oldDetails.rows.map((item) => item.producto_id),
@@ -424,6 +456,17 @@ async function update(req, res) {
         [purchaseId, req.user.id, total, method, 'Pago al actualizar la compra'],
       );
       payments = payment.rows;
+    }
+    if (method === 'efectivo' && total > 0 && activeTurn) {
+      await registerCashMovement(client, {
+        turnoId: activeTurn.id,
+        negocioId,
+        usuarioId: req.user.id,
+        categoria: 'Pago a proveedor',
+        detalle: `Pago en efectivo de compra ${updated.rows[0].numero_factura || purchaseId}`,
+        monto: total,
+        compraId: purchaseId,
+      });
     }
     await client.query('COMMIT');
     res.json({ compra: updated.rows[0], proveedor: supplier, detalles: details, pagos: payments });
@@ -565,14 +608,17 @@ async function registerPayment(req, res) {
         RETURNING id, total, saldo_pendiente, estado`,
       [remaining, state, purchaseId, negocioId],
     );
-    // TRX-03: Registrar egreso en el turno de caja si el pago fue en efectivo
+    // Registrar cada abono en efectivo como salida trazable del turno.
     if (method === 'efectivo' && activeTurn) {
-      await client.query(
-        `UPDATE turnos_caja
-            SET total_egresos_proveedores = total_egresos_proveedores + $1
-          WHERE id = $2`,
-        [amount, activeTurn.id],
-      );
+      await registerCashMovement(client, {
+        turnoId: activeTurn.id,
+        negocioId,
+        usuarioId: req.user.id,
+        categoria: 'Pago a proveedor',
+        detalle: reference || `Abono en efectivo a compra ${purchaseId}`,
+        monto: amount,
+        compraId: purchaseId,
+      });
     }
     await client.query('COMMIT');
     res.status(201).json({ pago: payment.rows[0], compra: updated.rows[0] });

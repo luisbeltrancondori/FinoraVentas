@@ -23,6 +23,52 @@ async function storeImage(file) {
   return `/uploads/${filename}`;
 }
 
+function getUploadedImages(req) {
+  const files = [...(req.files?.imagenes || []), ...(req.files?.imagen || [])];
+  if (files.length > 3) throw new ApiError(400, 'Se permiten hasta 3 imágenes por producto.');
+  return files;
+}
+
+async function storeImages(files) {
+  const stored = [];
+  try {
+    for (const file of files) stored.push(await storeImage(file));
+    return stored;
+  } catch (error) {
+    await Promise.all(stored.map(removeStoredImage));
+    throw error;
+  }
+}
+
+function currentProductImages(product) {
+  const images = Array.isArray(product.imagenes) ? product.imagenes.filter(Boolean) : [];
+  if (images.length) return images;
+  return product.imagen_url ? [product.imagen_url] : [];
+}
+
+function parseExistingImages(value) {
+  let images;
+  try {
+    images = JSON.parse(value);
+  } catch {
+    throw new ApiError(400, 'La lista de imágenes existentes no es válida.');
+  }
+  if (!Array.isArray(images) || images.length > 3) {
+    throw new ApiError(400, 'Se permiten hasta 3 imágenes por producto.');
+  }
+  return images.map((image) => {
+    if (typeof image !== 'string') throw new ApiError(400, 'La referencia de imagen no es válida.');
+    if (image.startsWith('/uploads/')) {
+      const filename = image.slice('/uploads/'.length);
+      if (!filename || path.basename(filename) !== filename) {
+        throw new ApiError(400, 'La referencia de imagen no es válida.');
+      }
+      return image;
+    }
+    return validateImageUrl(image);
+  });
+}
+
 async function removeStoredImage(imageUrl) {
   if (!imageUrl || !imageUrl.startsWith('/uploads/')) return;
   const filename = imageUrl.slice('/uploads/'.length);
@@ -150,26 +196,29 @@ async function list(req, res) {
 async function create(req, res) {
   const negocioId = await getNegocioId(req);
   const values = await validateProductFields(req.body, negocioId);
-  const imageUrl = req.file ? await storeImage(req.file) : values.imagen_url;
+  const files = getUploadedImages(req);
+  const storedImages = await storeImages(files);
+  const images = storedImages.length ? storedImages : (values.imagen_url ? [values.imagen_url] : []);
   try {
     const result = await pool.query(
       `INSERT INTO productos
          (negocio_id, categoria_id, marca_id, presentacion_id, proveedor_id, codigo_barras,
           nombre, descripcion_larga, especificaciones, precio_compra, precio_venta,
           en_oferta, precio_oferta, precio_mayorista, stock_actual, stock_minimo,
-          fecha_vencimiento, imagen_url)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
+          fecha_vencimiento, imagen_url, imagenes)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
        RETURNING *`,
       [
         negocioId, values.categoria_id, values.marca_id, values.presentacion_id, values.proveedor_id,
         values.codigo_barras, values.nombre, values.descripcion_larga, values.especificaciones,
         values.precio_compra, values.precio_venta, values.en_oferta, values.precio_oferta,
-        values.precio_mayorista, values.stock_actual, values.stock_minimo, values.fecha_vencimiento, imageUrl,
+        values.precio_mayorista, values.stock_actual, values.stock_minimo, values.fecha_vencimiento,
+        images[0] || null, images,
       ],
     );
     res.status(201).json(result.rows[0]);
   } catch (error) {
-    if (req.file && imageUrl) await removeStoredImage(imageUrl);
+    await Promise.all(storedImages.map(removeStoredImage));
     throw error;
   }
 }
@@ -184,11 +233,17 @@ async function update(req, res) {
   if (!currentResult.rowCount) throw new ApiError(404, 'El producto solicitado no existe.');
   const current = currentResult.rows[0];
   const values = await validateProductFields(req.body, negocioId);
-  const newImageUrl = req.file
-    ? await storeImage(req.file)
-    : req.body.quitar_imagen === 'true'
-      ? null
-      : current.imagen_url;
+  const files = getUploadedImages(req);
+  const retainedImages = req.body.imagenes_existentes !== undefined
+    ? parseExistingImages(req.body.imagenes_existentes)
+    : files.length || req.body.quitar_imagen === 'true'
+      ? []
+      : currentProductImages(current);
+  if (retainedImages.length + files.length > 3) {
+    throw new ApiError(400, 'Se permiten hasta 3 imágenes por producto.');
+  }
+  const storedImages = await storeImages(files);
+  const images = [...retainedImages, ...storedImages];
 
   let updatedProduct;
   try {
@@ -198,28 +253,27 @@ async function update(req, res) {
               codigo_barras = $5, nombre = $6, descripcion_larga = $7, especificaciones = $8,
               precio_compra = $9, precio_venta = $10, en_oferta = $11, precio_oferta = $12,
               precio_mayorista = $13, stock_actual = $14, stock_minimo = $15,
-              fecha_vencimiento = $16, imagen_url = $17
-        WHERE id = $18 AND negocio_id = $19 RETURNING *`,
+              fecha_vencimiento = $16, imagen_url = $17, imagenes = $18
+        WHERE id = $19 AND negocio_id = $20 RETURNING *`,
       [
         values.categoria_id, values.marca_id, values.presentacion_id, values.proveedor_id,
         values.codigo_barras, values.nombre, values.descripcion_larga, values.especificaciones,
         values.precio_compra, values.precio_venta, values.en_oferta, values.precio_oferta,
         values.precio_mayorista, values.stock_actual, values.stock_minimo,
-        values.fecha_vencimiento, newImageUrl, productId, negocioId,
+        values.fecha_vencimiento, images[0] || null, images, productId, negocioId,
       ],
     );
     if (!result.rowCount) throw new ApiError(404, 'El producto solicitado no existe.');
     updatedProduct = result.rows[0];
   } catch (error) {
-    if (req.file && newImageUrl) await removeStoredImage(newImageUrl);
+    await Promise.all(storedImages.map(removeStoredImage));
     throw error;
   }
-  if (current.imagen_url !== newImageUrl) {
-    try {
-      await removeStoredImage(current.imagen_url);
-    } catch (error) {
-      console.error(`No se pudo borrar la imagen anterior del producto ${productId}:`, error);
-    }
+  const removedImages = currentProductImages(current).filter((image) => !images.includes(image));
+  try {
+    await Promise.all(removedImages.map(removeStoredImage));
+  } catch (error) {
+    console.error(`No se pudieron borrar imágenes anteriores del producto ${productId}:`, error);
   }
   res.json(updatedProduct);
 }

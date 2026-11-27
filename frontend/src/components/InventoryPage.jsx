@@ -11,6 +11,11 @@ const emptyProduct = {
   en_oferta: false, precio_oferta: '',
   stock_actual: '0', stock_minimo: '5', categoria_id: '', marca_id: '', presentacion_id: '', proveedor_id: '', imagen_url: '', fecha_vencimiento: '',
 };
+const productImages = (product) => (
+  Array.isArray(product?.imagenes) && product.imagenes.length
+    ? product.imagenes
+    : product?.imagen_url ? [product.imagen_url] : []
+);
 const catalogMeta = {
   brands: { endpoint: '/api/marcas', singular: 'marca', title: 'Marcas', subtitle: 'Administra las marcas del catálogo de productos.', icon: Tags },
   presentations: { endpoint: '/api/presentaciones', singular: 'presentación', title: 'Presentaciones', subtitle: 'Define formatos y unidades de tus productos.', icon: Boxes },
@@ -48,22 +53,22 @@ function ProductFormModal({ negocioId, notify, onClose, onSaved, product = null 
     proveedor_id: product.proveedor_id || '',
     fecha_vencimiento: product.fecha_vencimiento ? String(product.fecha_vencimiento).slice(0, 10) : '',
   } : emptyProduct);
-  const [imageFile, setImageFile] = useState(null);
-  const [previewUrl, setPreviewUrl] = useState('');
-  const [removeImage, setRemoveImage] = useState(false);
+  const [imageFiles, setImageFiles] = useState([]);
+  const [existingImages, setExistingImages] = useState(() => productImages(product));
+  const [previewUrls, setPreviewUrls] = useState([]);
   const [lookups, setLookups] = useState({ categories: [], brands: [], presentations: [], suppliers: [] });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    if (!imageFile) {
-      setPreviewUrl('');
+    if (!imageFiles.length) {
+      setPreviewUrls([]);
       return undefined;
     }
-    const url = URL.createObjectURL(imageFile);
-    setPreviewUrl(url);
-    return () => URL.revokeObjectURL(url);
-  }, [imageFile]);
+    const urls = imageFiles.map((file) => URL.createObjectURL(file));
+    setPreviewUrls(urls);
+    return () => urls.forEach((url) => URL.revokeObjectURL(url));
+  }, [imageFiles]);
 
   useEffect(() => {
     let active = true;
@@ -84,9 +89,11 @@ function ProductFormModal({ negocioId, notify, onClose, onSaved, product = null 
     setSaving(true);
     try {
       const body = new FormData();
-      const { imagen_url: _currentImageUrl, ...productFields } = form;
       const fields = {
-        ...productFields,
+        nombre: form.nombre,
+        codigo_barras: form.codigo_barras,
+        descripcion_larga: form.descripcion_larga,
+        especificaciones: form.especificaciones,
         precio_compra: Number(form.precio_compra || 0),
         precio_venta: Number(form.precio_venta),
         en_oferta: form.en_oferta ? 'true' : 'false',
@@ -99,10 +106,10 @@ function ProductFormModal({ negocioId, notify, onClose, onSaved, product = null 
         presentacion_id: form.presentacion_id || '',
         proveedor_id: form.proveedor_id || '',
         fecha_vencimiento: form.fecha_vencimiento || '',
-        quitar_imagen: removeImage ? 'true' : 'false',
       };
       Object.entries(fields).forEach(([key, value]) => body.append(key, value == null ? '' : String(value)));
-      if (imageFile) body.append('imagen', imageFile);
+      body.append('imagenes_existentes', JSON.stringify(existingImages));
+      imageFiles.forEach((file) => body.append('imagenes', file));
       const result = await api(product ? `/api/productos/${product.id}` : '/api/productos', {
         method: product ? 'PUT' : 'POST',
         negocioId,
@@ -121,19 +128,34 @@ function ProductFormModal({ negocioId, notify, onClose, onSaved, product = null 
 
   const fieldClass = 'mt-1 min-h-10 w-full rounded-lg border border-gray-200 bg-white px-3 text-[13px] text-slate-800 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/10';
   return (
-    <Modal title={product ? 'Editar producto' : 'Registrar producto'} subtitle={product ? 'Actualiza los datos e imagen del producto.' : 'Añade un artículo al catálogo y define sus niveles de inventario.'} onClose={onClose}>
+    <Modal title={product ? 'Editar producto' : 'Registrar producto'} subtitle={product ? 'Actualiza los datos e imágenes del producto.' : 'Añade un artículo al catálogo y define sus niveles de inventario.'} onClose={onClose}>
       {loading ? <Spinner label="Cargando catálogos…" /> : (
         <form onSubmit={submit} className="grid gap-4 p-5 sm:grid-cols-2 sm:p-6">
           <label className="text-xs font-semibold text-slate-600 sm:col-span-2">Nombre del producto *
             <input autoFocus required maxLength="150" value={form.nombre} onChange={(event) => setForm({ ...form, nombre: event.target.value })} className={fieldClass} placeholder="Ej. Café molido 250 g" />
           </label>
           <div className="sm:col-span-2">
-            <label className="block text-xs font-semibold text-slate-600">Imagen del producto (JPG, PNG o WebP; máximo 5 MB)
-              <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => { setImageFile(event.target.files?.[0] || null); setRemoveImage(false); }} className={`${fieldClass} file:mr-3 file:rounded-md file:border-0 file:bg-emerald-50 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-emerald-700`} />
+            <label className="block text-xs font-semibold text-slate-600">Imágenes del producto (hasta 3; JPG, PNG o WebP; máximo 5 MB cada una)
+              <input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={(event) => {
+                const files = Array.from(event.target.files || []);
+                if (files.length + existingImages.length > 3) {
+                  notify('Se permiten hasta 3 imágenes por producto.', 'error');
+                  event.target.value = '';
+                  setImageFiles([]);
+                  return;
+                }
+                setImageFiles(files);
+              }} className={`${fieldClass} file:mr-3 file:rounded-md file:border-0 file:bg-emerald-50 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-emerald-700`} />
             </label>
-            {(previewUrl || (form.imagen_url && !removeImage)) && <div className="mt-3 flex items-center gap-3">
-              <img src={previewUrl || assetUrl(form.imagen_url)} alt="Vista previa del producto" className="h-20 w-20 rounded-lg border border-gray-200 object-cover" />
-              {product && <button type="button" onClick={() => { setImageFile(null); setRemoveImage(true); }} className="text-xs font-semibold text-rose-600 hover:text-rose-700">Quitar imagen</button>}
+            {(existingImages.length > 0 || previewUrls.length > 0) && <div className="mt-3 flex flex-wrap gap-3">
+              {existingImages.map((image, index) => <div key={image} className="relative">
+                <img src={assetUrl(image)} alt={`Imagen actual ${index + 1}`} className="h-20 w-20 rounded-lg border border-gray-200 object-cover" />
+                <button type="button" onClick={() => setExistingImages((items) => items.filter((_, itemIndex) => itemIndex !== index))} aria-label={`Quitar imagen ${index + 1}`} className="absolute -right-2 -top-2 grid h-6 w-6 place-items-center rounded-full bg-rose-600 text-white shadow"><X size={13} /></button>
+              </div>)}
+              {previewUrls.map((url, index) => <div key={url} className="relative">
+                <img src={url} alt={`Vista previa ${index + 1}`} className="h-20 w-20 rounded-lg border border-gray-200 object-cover" />
+                <button type="button" onClick={() => setImageFiles((items) => items.filter((_, itemIndex) => itemIndex !== index))} aria-label={`Quitar imagen nueva ${index + 1}`} className="absolute -right-2 -top-2 grid h-6 w-6 place-items-center rounded-full bg-rose-600 text-white shadow"><X size={13} /></button>
+              </div>)}
             </div>}
           </div>
           <label className="text-xs font-semibold text-slate-600">Código de barras

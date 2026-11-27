@@ -1,10 +1,12 @@
 import { ArrowRight, HeartHandshake, ShieldCheck, Store } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import PublicStoreHeader from './PublicStoreHeader.jsx';
+import SeoMetadata from './SeoMetadata.jsx';
 
 export default function SobreNosotros() {
   return (
     <div className="min-h-screen bg-slate-50 text-slate-800">
+      <SeoMetadata title="Sobre Tienda Forty | Nuestra tienda" description="Conoce Tienda Forty, nuestra historia, compromiso con la calidad y servicio para tu hogar." canonicalPath="/nosotros" />
       <PublicStoreHeader />
       <main className="mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-16 lg:px-8">
         <section className="overflow-hidden rounded-3xl border border-emerald-100 bg-gradient-to-br from-emerald-50 via-white to-slate-100">

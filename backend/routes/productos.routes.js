@@ -16,7 +16,7 @@ router.delete('/presentaciones/:id', requirePermission('products.manage'), async
 router.get('/proveedores', requirePermission('products.read'), asyncHandler(controller.listSuppliers));
 router.get('/productos', requirePermission('products.read'), asyncHandler(controller.list));
 router.delete('/productos/:id', requirePermission('products.manage'), asyncHandler(controller.remove));
-router.post('/productos', requirePermission('products.manage'), uploadProductImage.single('imagen'), asyncHandler(controller.create));
-router.put('/productos/:id', requirePermission('products.manage'), uploadProductImage.single('imagen'), asyncHandler(controller.update));
+router.post('/productos', requirePermission('products.manage'), uploadProductImage.fields([{ name: 'imagenes', maxCount: 3 }, { name: 'imagen', maxCount: 1 }]), asyncHandler(controller.create));
+router.put('/productos/:id', requirePermission('products.manage'), uploadProductImage.fields([{ name: 'imagenes', maxCount: 3 }, { name: 'imagen', maxCount: 1 }]), asyncHandler(controller.update));
 
 module.exports = router;

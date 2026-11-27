@@ -54,10 +54,13 @@ async function create(req, res) {
     const business = await findPublicStoreBusiness(client);
     const productIds = items.map((item) => item.productId).sort();
     const productsResult = await client.query(
-      `SELECT id, nombre, precio_venta, precio_compra, precio_oferta, en_oferta, stock_actual
-         FROM public.productos
-        WHERE negocio_id = $1 AND activo IS DISTINCT FROM FALSE AND id = ANY($2::uuid[])
-        ORDER BY id FOR SHARE`,
+      `SELECT p.id, p.nombre, p.precio_venta, p.precio_compra,
+              p.precio_oferta, p.en_oferta, p.stock_actual,
+              COALESCE(c.ofertas_hasta > NOW(), TRUE) AS ofertas_activas
+         FROM public.productos p
+         LEFT JOIN public.configuracion_tienda_publica c ON c.negocio_id = p.negocio_id
+        WHERE p.negocio_id = $1 AND p.activo IS DISTINCT FROM FALSE AND p.id = ANY($2::uuid[])
+        ORDER BY p.id FOR SHARE OF p`,
       [business.id, productIds],
     );
     if (productsResult.rowCount !== productIds.length) {
@@ -70,7 +73,10 @@ async function create(req, res) {
       if (Number(product.stock_actual) < item.quantity) {
         throw new ApiError(409, `Stock insuficiente para ${product.nombre}.`);
       }
-      const unitPrice = getProductPrice(product);
+      const unitPrice = getProductPrice({
+        ...product,
+        en_oferta: product.en_oferta && product.ofertas_activas,
+      });
       return {
         producto_id: item.productId,
         nombre: product.nombre,

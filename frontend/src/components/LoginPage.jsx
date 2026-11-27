@@ -3,6 +3,7 @@ import {
   Check, Eye, EyeOff, KeyRound, PanelsTopLeft, ShieldCheck,
 } from 'lucide-react';
 import { api } from '../api.js';
+import SeoMetadata from './SeoMetadata.jsx';
 
 const benefits = [
   'Multi-sucursal',
@@ -40,6 +41,8 @@ export default function LoginPage({ setupRequired, onAuthenticated, error: initi
 
   const inputClass = 'mt-1.5 min-h-12 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10';
   return (
+    <>
+    <SeoMetadata title="Iniciar sesión | Finora POS" description="Acceso privado al panel de Finora POS." canonicalPath="/login" robots="noindex,nofollow" />
     <main className="grid min-h-screen bg-slate-50 lg:grid-cols-[1.05fr_.95fr]">
       <section className="relative hidden min-h-screen overflow-hidden bg-gradient-to-br from-slate-900 via-slate-900 to-slate-800 p-12 text-white lg:flex lg:flex-col lg:justify-between xl:p-16">
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-[0.12]" style={{ backgroundImage: 'radial-gradient(#94a3b8 0.7px, transparent 0.7px)', backgroundSize: '22px 22px' }} />
@@ -189,5 +192,6 @@ export default function LoginPage({ setupRequired, onAuthenticated, error: initi
         </div>
       )}
     </main>
+    </>
   );
 }

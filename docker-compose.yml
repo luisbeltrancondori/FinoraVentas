@@ -26,7 +26,8 @@ services:
       - "4000:4000"
     environment:
       DATABASE_URL: ${DATABASE_URL}
-      NODE_ENV: production
+      NODE_ENV: ${NODE_ENV:-development}
+      POS_LOGIN_RATE_LIMIT_MAX: ${POS_LOGIN_RATE_LIMIT_MAX:-100}
       PORT: 4000
       NEGOCIO_NOMBRE: Mi Negocio
       SCHEMA_PATH: /app/schema_pos_maestro.sql

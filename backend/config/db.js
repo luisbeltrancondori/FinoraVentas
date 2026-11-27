@@ -84,6 +84,8 @@ async function applyMigrations() {
     '../migrations/015_proformas_web.sql',
     '../migrations/016_banners_carrusel.sql',
     '../migrations/017_security_constraints.sql',
+    '../migrations/018_cash_movements.sql',
+    '../migrations/019_public_product_catalog.sql',
   ];
   for (const migration of migrationPaths) {
     const migrationPath = path.resolve(__dirname, migration);

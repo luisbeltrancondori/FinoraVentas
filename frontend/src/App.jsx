@@ -11,6 +11,7 @@ import LoginPage from './components/LoginPage.jsx';
 import PosPage from './components/PosPage.jsx';
 import PurchasesPage from './components/PurchasesPage.jsx';
 import PurchaseSuggestionsPage from './components/PurchaseSuggestionsPage.jsx';
+import SeoMetadata from './components/SeoMetadata.jsx';
 import SalesPage from './components/SalesPage.jsx';
 import Sidebar from './components/Sidebar.jsx';
 import Spinner from './components/Spinner.jsx';
@@ -131,8 +132,11 @@ export default function App() {
         try {
           await loadSession();
         } catch (error) {
-          if (error.message.includes('API') || error.message.includes('fetch')) throw error;
-          if (active) setUser(null);
+          if (error.status === 401 && ['AUTH_REQUIRED', 'SESSION_INVALID'].includes(error.code)) {
+            if (active) setUser(null);
+          } else {
+            throw error;
+          }
         }
       } catch (error) {
         if (active) setAuthError(`${error.message}. API: ${apiUrl}`);
@@ -324,21 +328,28 @@ export default function App() {
     content = <AdminPage view={page} negocioId={negocioId} businesses={businesses} business={currentBusiness} user={user} products={products} canManage={can('products.manage')} canAdjust={can('inventory.write')} notify={notify} onRefresh={refreshSession} onInventoryRefresh={refreshInventory} />;
   }
 
-  const publicPath = location.pathname === '/' || location.pathname === '/nosotros' || location.pathname === '/contacto';
+  const publicPath = location.pathname === '/'
+    || location.pathname === '/nosotros'
+    || location.pathname === '/contacto'
+    || location.pathname.startsWith('/categoria/')
+    || location.pathname.startsWith('/producto/');
   if (!user && publicPath) {
     return (
       <Routes>
-        <Route path="/" element={<Storefront onEmployeeLogin={() => navigate('/login')} />} />
+        <Route path="/" element={<Storefront />} />
+        <Route path="/categoria/:categoryId/:categorySlug" element={<Storefront />} />
+        <Route path="/producto/:productId/:productSlug" element={<Storefront />} />
         <Route path="/nosotros" element={<SobreNosotros />} />
         <Route path="/contacto" element={<Contacto />} />
       </Routes>
     );
   }
-  if (authLoading) return <div className="grid min-h-screen place-items-center bg-slate-50"><Spinner label="Conectando con el sistema…" /></div>;
+  if (authLoading) return <><SeoMetadata title="Finora POS" description="Acceso al sistema Finora POS." robots="noindex,nofollow" /><div className="grid min-h-screen place-items-center bg-slate-50"><Spinner label="Conectando con el sistema…" /></div></>;
   if (!user) return <LoginPage setupRequired={needsSetup} error={authError} onAuthenticated={authenticateEmployee} />;
 
   return (
     <div className={`app-shell min-h-screen bg-canvas transition-[padding] duration-200 ${sidebarCollapsed ? 'lg:pl-[76px]' : 'lg:pl-[258px]'}`}>
+      <SeoMetadata title={`${pageTitles[page]} | Finora POS`} description="Panel privado de gestión de Finora POS." robots="noindex,nofollow" />
       <Sidebar page={page} onNavigate={setPage} user={user} onLogout={logout} collapsed={sidebarCollapsed} onToggleCollapsed={() => setSidebarCollapsed((value) => !value)} connection={connection} mobileOpen={mobileMenuOpen} onCloseMobile={() => setMobileMenuOpen(false)} />
       <header className="sticky top-0 z-10 border-b border-gray-100 bg-white/95 backdrop-blur">
         <div className="flex min-h-[68px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">

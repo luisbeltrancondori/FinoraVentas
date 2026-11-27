@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { CheckCircle2, LoaderCircle, Mail, MapPin, MessageSquare, Phone } from 'lucide-react';
 import PublicStoreHeader from './PublicStoreHeader.jsx';
 import { api } from '../api.js';
+import SeoMetadata from './SeoMetadata.jsx';
 
 const MAP_EMBED_URL = 'https://www.google.com/maps?q=-17.010675%2C-63.233880&z=16&output=embed';
 const MAP_LINK = 'https://maps.app.goo.gl/unnKX9mnvZXLdNHq9';
@@ -35,6 +36,7 @@ export default function Contacto() {
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-800">
+      <SeoMetadata title="Contacto | Tienda Forty" description="Contacta a Tienda Forty, consulta por productos o encuentra nuestra ubicación." canonicalPath="/contacto" />
       <PublicStoreHeader />
       <main className="mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
         <div className="mx-auto max-w-3xl text-center">
